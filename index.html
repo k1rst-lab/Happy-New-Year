@@ -1,0 +1,189 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Букет для Жаси</title>
+<meta name="claude:search" content="Пиксельный объёмный букет из лилий и роз, который бабочка собирает из частиц, а под ним печатается код. Камера приближает цветы, а потом они складываются в имя Жася.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lobster&display=swap">
+<style>
+:root{color-scheme:dark;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+html,body{height:100%;margin:0;background:#050505}
+body{display:flex;flex-direction:column;overflow:hidden;color:#cfcacd;font:10.5px/1.55 ui-monospace,Menlo,monospace}
+canvas{flex:0 0 61%;min-height:0;width:100%;object-fit:contain;image-rendering:pixelated;touch-action:none}
+h1{margin:0;padding:6px 18px;font:400 14px ui-monospace,Menlo,monospace}
+#code{flex:1;min-height:0;overflow:hidden;display:flex;flex-direction:column;justify-content:flex-end;padding:0 12px 6px;-webkit-mask-image:linear-gradient(transparent,#000 35%);mask-image:linear-gradient(transparent,#000 35%)}
+#code div{display:flex;gap:10px;flex:none}
+#code b{flex:0 0 3ch;text-align:right;color:#555;font-weight:400}
+#code span{white-space:pre-wrap;min-width:0;overflow-wrap:anywhere}
+i{font-style:normal;color:#f0749a}u{text-decoration:none;color:#d9a06b}s{text-decoration:none;color:#7fb2ee}
+</style>
+</head>
+<body>
+<canvas id="c" width="270" height="294" aria-label="Букет для Жаси"></canvas>
+<h1>Жася</h1>
+<div id="code"></div>
+<script>
+const W=270,H=294,TAU=Math.PI*2,ctx=c.getContext('2d'),img=ctx.createImageData(W,H),px=new Uint32Array(img.data.buffer),zb=new Float32Array(W*H),P=[];
+const rnd=Math.random,clamp=v=>v<0?0:v>1?1:v,ease=v=>(v=clamp(v))*v*(3-2*v),mix=(a,b,t)=>a.map((v,i)=>v+(b[i]-v)*clamp(t));
+const rgb=(a,k=1)=>(255<<24|Math.min(255,a[2]*k)<<16|Math.min(255,a[1]*k)<<8|Math.min(255,a[0]*k))>>>0;
+const norm=v=>{const l=Math.hypot(...v);return v.map(a=>a/l)},cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
+const KEYS=[[0,-25,150],[.8,80,240],[1.5,215,165],[2.3,70,62],[4,72,55],[5.5,200,34],[7,315,20],[11,-45,60],[13,80,56],[20,92,50]];
+function fly(t){
+  let i=1;while(i<KEYS.length-1&&KEYS[i][0]<t)i++;
+  const a=KEYS[i-1],b=KEYS[i],k=ease((t-a[0])/(b[0]-a[0]));
+  return [a[1]+(b[1]-a[1])*k,a[2]+(b[2]-a[2])*k+Math.sin(t*3)*5];
+}
+function add(p,col,born){
+  const t=born+rnd()*.3,[bx,by]=fly(t);
+  P.push({x:p[0],y:p[1],z:p[2],t,sx:bx+(rnd()-.5)*50,sy:by+(rnd()-.5)*50,w:0,r:rnd(),c:[.66,.78,.9,1,1.12].map(k=>rgb(col,k))});
+}
+function place(dir,spin){
+  const n=norm(dir),a1=norm(cross(n,[0,.2,1])),a2=cross(n,a1),o=[n[0]*1.05,n[1]*.82+.42,n[2]*1.05];
+  return (r,a,h,col,born)=>{
+    const p=r*Math.cos(a+spin),q=r*Math.sin(a+spin);
+    add([0,1,2].map(i=>o[i]+a1[i]*p+a2[i]*q+n[i]*h),col,born);
+  };
+}
+function lily(dir,spin){
+  const put=place(dir,spin);
+  for(let k=0;k<6;k++)for(let i=0;i<34;i++)for(let j=0;j<=22;j++){
+    const s=i/33,w=j/11-1,half=(k%2?.19:.135)*Math.sin(Math.PI*Math.min(.98,s**.8))+.01;
+    const r=.04+s*.58,a=k*TAU/6+w*half/(r+.04);
+    let col=mix([168,8,86],[236,104,164],s*1.1-Math.abs(w)*.1);
+    col=mix(col,[252,232,240],(Math.abs(w)-.6)*4);
+    if(s<.16)col=[200,188,128];
+    else if(s<.65&&Math.abs(w)<.55&&rnd()<.07)col=[105,0,45];
+    if(rnd()<.006)col=[255,255,255];
+    put(r,a,.3*Math.sin(s*2.5)-.14*s**3+.07*w*w+(k%2)*.02,col,2.3+s*.5);
+  }
+  for(let k=0;k<7;k++)for(let i=0;i<64;i++){
+    const s=i/63,tip=i>50;
+    put(s*.27+(tip?rnd()*.04:0),k*TAU/7+.4+(tip?rnd()*.14:0),.08+s*.37,tip?(k?[192,80,18]:[128,40,96]):[224,230,174],2.9);
+  }
+}
+function rose(dir,dark,light){
+  const put=place(dir,0);
+  for(let k=0;k<17;k++){
+    const q=k/16,R=.05+.29*q,span=2.6-q,nu=9+q*30;
+    for(let i=0;i<8;i++)for(let j=0;j<nu;j++){
+      const s=i/7,u=j/nu-.5;
+      put(R*(.62+.45*s),k*2.4+u*span,(1-q)*.16+s*.13*(1-u*u)-.04*q,mix(dark,light,s*s*s+.25*s),2.4+q*.4);
+    }
+  }
+}
+function paper(){
+  for(let i=0;i<84;i++)for(let j=0;j<340;j++){
+    const t=i/83,a=j/340*TAU,f=Math.abs((a*9/TAU)%1*2-1),r=.17+1.2*t**.9+.07*f*t;
+    const y=-1.72+2.05*t+(t>.8?(1-f)*(t-.8)*1.5:0);
+    add([Math.cos(a)*r,y,Math.sin(a)*r],t>.975?[250,222,232]:mix([128,66,90],[222,150,170],f*.5+t*.25+(j%38<2?.35:0)),.9+t*1.2);
+  }
+  for(let i=0;i<24;i++)for(let j=0;j<160;j++){
+    const t=i/23,a=j/160*TAU,f=Math.abs((a*11/TAU)%1*2-1),r=.19+.3*t+.04*f*t;
+    add([Math.cos(a)*r,-1.76-.4*t-.08*f*t,Math.sin(a)*r],mix([178,92,122],[240,166,186],f),.8);
+  }
+  for(let i=0;i<3000;i++){
+    const a=rnd()*TAU,s=rnd(),d=i%2?1:-1,m=i%3;
+    add(m==0?[Math.cos(a)*.23,-1.8+rnd()*.16,Math.sin(a)*.23]
+      :m==1?[d*(.23+.21*Math.cos(a)),-1.72+.11*Math.sin(a)+rnd()*.06+.05*Math.cos(a),.27]
+      :[d*(.05+s*.34)+rnd()*.08,-1.76-s*.5,.28+s*.22],mix([194,180,182],[255,248,244],rnd()),1.1);
+  }
+}
+paper();
+for(let i=0;i<9000;i++){
+  const y=rnd(),a=rnd()*TAU,r=Math.sqrt(1-y*y)*(.78+rnd()*.17);
+  add([Math.cos(a)*r,y*.72+.36,Math.sin(a)*r],mix([10,32,18],[46,92,46],rnd()),2.2);
+}
+for(let k=0;k<15;k++){
+  const put=place([Math.cos(k*2.4),.15+(k%4)*.2,Math.sin(k*2.4)],k);
+  for(let i=0;i<26;i++)for(let j=0;j<=12;j++){
+    const s=i/25,w=j/6-1,r=.08+s*.55;
+    put(r,w*.17*Math.sin(Math.PI*s)/r,.12+.1*s,j==6?[120,160,90]:mix([22,60,32],[66,118,58],s),2.3);
+  }
+}
+for(let i=0;i<21;i++){
+  const y=.98-i/22,a=i*2.39996,r=Math.sqrt(1-y*y),d=[Math.cos(a)*r,y,Math.sin(a)*r];
+  if(i%5==0||i%5==2)lily(d,i);
+  else if(i%2)rose(d,[112,32,60],[232,128,142]);
+  else rose(d,[138,98,66],[244,222,170]);
+}
+
+let word=[];
+function makeWord(){
+  const o=document.createElement('canvas');o.width=W;o.height=H;
+  const g=o.getContext('2d');
+  g.fillStyle='#fff';g.textAlign='center';g.textBaseline='middle';
+  g.font='112px Lobster,cursive';g.fillText('Жася',W/2,H*.5,W-16);
+  const d=g.getImageData(0,0,W,H).data;word=[];
+  for(let y=0;y<H;y++)for(let x=0;x<W;x++)if(d[(y*W+x)*4+3]>128){
+    const col=rnd()<.015?[255,255,255]:mix([255,236,244],[222,40,126],(y-113)/70+rnd()*.25);
+    word.push([x,y,[rgb(col),rgb(col,.82)]]);
+  }
+  word.sort(()=>rnd()-.5);
+}
+document.fonts.load('112px Lobster','Жася').then(makeWord,makeWord);
+
+const two=a=>[rgb(a),rgb(a,.85)],wing=[],dust=[],WHITE=two([235,244,255]),BLUE=two([90,170,255]),BODY=two([20,18,30]);
+for(let y=-15;y<=13;y++)for(let x=1;x<=22;x++){
+  const m=Math.min(((x-11)/11)**2+((y+6+(x-11)*.35)/7.5)**2,((x-7)/7)**2+((y-5)/7)**2);
+  if(m<=1)wing.push([x,y,two(m>.62?((x*7+y*3)%11==0?[225,242,255]:[8,22,78]):mix([130,220,255],[12,88,214],m*1.5))]);
+}
+function splat(x,y,z,col,L,n){
+  x|=0;y|=0;
+  for(let j=0;j<n;j++)for(let i=0;i<n;i++){
+    const X=x+i,Y=y+j;
+    if(X<0||Y<0||X>=W||Y>=H)continue;
+    const q=Y*W+X;
+    if(z>zb[q]){zb[q]=z;px[q]=col[L+((X^Y)&1)]}
+  }
+}
+let t0=performance.now(),spin=0,down=null,moved=0;
+function tick(now){
+  const T=(now-t0)/1000%20;
+  const k=ease((T-6)/2.2)-ease((T-10.8)/2),zoom=1+1.05*k,camY=-.38+1.12*k,size=zoom>1.35?3:2;
+  const yaw=T*.32+spin,cs=Math.cos(yaw),sn=Math.sin(yaw),named=T>14&&T<18.3,out=ease((T-19.2)/.8);
+  px.fill(0xff050505);zb.fill(-1e9);
+  for(let i=0;i<P.length;i++){
+    const p=P[i];
+    let e=(T-p.t)/.9;
+    if(e<=0||p.r<out)continue;
+    const x=p.x*cs+p.z*sn,z0=p.z*cs-p.x*sn,y=p.y*.975-z0*.22,f=74*zoom*6/(6-z0);
+    let X=W/2+x*f,Y=H/2-(y-camY)*f,Z=z0*.975+p.y*.22,n=size,col=p.c,L=Z>.9?3:Z<-1.2?0:(Z+1.2)*1.5|0;
+    if(e<1){e=ease(e);X=p.sx+(X-p.sx)*e;Y=p.sy+(Y-p.sy)*e;n=1}
+    p.w+=((named?1:0)-p.w)*(.03+p.r*.09);
+    if(p.w>.01&&word.length){
+      const q=word[i%word.length];
+      X+=(q[0]-X)*p.w;Y+=(q[1]-Y)*p.w;
+      if(p.w>.6){col=q[2];L=0;Z=5+p.r;n=2}
+    }
+    splat(X,Y,Z,col,L,n);
+  }
+  const [bx,by]=fly(T),flap=.25+.75*Math.abs(Math.sin(T*8));
+  if(T<3.4||(T>5&&T<6.6)||(T>11&&T<13))for(let i=0;i<24;i++)dust.push({x:bx+(rnd()-.5)*9,y:by+(rnd()-.5)*9,vx:(rnd()-.5)*.9,vy:(rnd()-.4)*.7,l:15+rnd()*50,c:rnd()<.6?WHITE:BLUE});
+  for(let i=dust.length;i--;){
+    const d=dust[i];d.x+=d.vx;d.y+=d.vy;
+    if(--d.l<0){dust[i]=dust[dust.length-1];dust.pop()}
+    else splat(d.x,d.y,80,d.c,0,1);
+  }
+  for(const [x,y,col] of wing){splat(bx+x*flap,by+y,90,col,0,1);splat(bx-x*flap,by+y,90,col,0,1)}
+  for(let y=-8;y<8;y++)splat(bx,by+y,91,BODY,0,2);
+  ctx.putImageData(img,0,0);
+  requestAnimationFrame(tick);
+}
+requestAnimationFrame(tick);
+c.onpointerdown=e=>{down=e.clientX;moved=0;c.setPointerCapture(e.pointerId)};
+c.onpointermove=e=>{if(down!==null){spin+=(e.clientX-down)*.012;moved+=Math.abs(e.clientX-down);down=e.clientX}};
+c.onpointerup=()=>{if(moved<6)t0=performance.now()-14000;down=null};
+c.onpointercancel=()=>down=null;
+
+const src=[lily,rose,paper,place].join('\n\n');
+const paint=l=>l.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/\b(const|let|for|if|else|return|function)\b|\b(\d*\.?\d+)\b|\b(\w+)(?=\()/g,(m,key,num)=>key?`<i>${m}</i>`:num?`<u>${m}</u>`:`<s>${m}</s>`);
+let pos=0;
+setInterval(()=>{
+  pos=(pos+3)%src.length;
+  const ls=src.slice(0,pos).split('\n'),from=Math.max(0,ls.length-22);
+  code.innerHTML=ls.slice(from).map((l,i,a)=>`<div><b>${from+i+1}</b><span>${paint(l)}${i==a.length-1?'▌':''}</span></div>`).join('');
+},45);
+</script>
+</body>
+</html>
